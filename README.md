@@ -8,7 +8,7 @@ An [MCP](https://modelcontextprotocol.io/) server that lets your AI agent explor
 
 ## Features
 
-- **27 tools, all with structured output.** Every tool returns typed fields under `structuredContent` alongside human readable text, so agents can chain calls without scraping prose.
+- **Structured output on every tool.** Every tool returns typed fields under `structuredContent` alongside human readable text, so agents can chain calls without scraping prose.
 - **Discovery:** keyword and shop search, categories and category browsing, recommendations, search suggestions, and the current flash sale.
 - **Product detail:** price and price range, discount, shop voucher price, rating and sold counts, stock, specs, shipping, seller info, per variant prices and model IDs, exact per variant stock counts on request, buyer reviews with media, and side by side comparison of 2 to 5 products.
 - **Your account (read only):** login status, orders and order detail, saved vouchers, Shopee Coins, notifications, cart contents, and a shop's claimable vouchers.
@@ -29,7 +29,7 @@ Differences from a plain HTTP scraper: prices and stock come from signed in page
 - An MCP client (Claude Desktop, Cursor, opencode, or any client that speaks MCP over stdio).
 - A Shopee account, to sign in once. The session is saved in a local browser profile (`~/.oranze/firefox-profile` by default).
 - On Linux servers, Xvfb (the browser runs on a virtual display). `oranze doctor` checks for it.
-- Internet access on first use: the Camoufox browser build downloads once (about 2.6 GB into the Camoufox cache) and is reused after that.
+- Internet access on first use: the Camoufox browser build downloads once (into the Camoufox cache) and is reused after that.
 
 ## Installation
 

@@ -1,7 +1,7 @@
 {
   "name": "@farelra/oranze",
   "version": "0.0.2",
-  "description": "MCP server that searches Shopee products, prices, reviews and shops through your own signed in browser.",
+  "description": "MCP server that searches Shopee products, prices, reviews and shops through your own signed-in browser.",
   "author": "FarelRA",
   "license": "MIT",
   "type": "module",
