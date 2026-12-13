@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+/**
+ * The `oranze` command. With no subcommand it serves MCP over stdio, which
+ * is what MCP clients run; the subcommands are for setting up by hand.
+ * Each command is imported lazily so `--help` doesn't load the browser stack.
+ */
+// Before any command loads: browser/config.js reads its settings from the environment.
+import './setup.js';
+import { NODE_RANGE, VERSION } from './version.js';
+
+const HELP = `oranze ${VERSION}: an MCP server for exploring Shopee through your own logged-in browser.
+
+Usage:
+  oranze            Start the MCP server over stdio (your MCP client runs this)
+  oranze install    Download the Camoufox browser now, instead of on first use
+  oranze login      Open a browser window and sign in to Shopee once
+  oranze doctor     Check your setup (add --login to also check the saved session)
+  oranze --help     Show this help
+  oranze --version  Print the version
+
+Not installed globally? Run any command as: npx -y @farelra/oranze <command>
+With an MCP client running, ask your agent to log in instead: it uses the server's own window.`;
+
+async function install(): Promise<void> {
+  const { Camoufox, listInstalled } = await import('camoufox');
+  const active = () => listInstalled().find((v) => v.isActive);
+  const before = active();
+  if (before) {
+    console.log(
+      `Camoufox ${before.version.version}-${before.version.build} is already installed:\n  ${before.path}`,
+    );
+    return;
+  }
+  // First launch downloads the pinned browser build (and prints progress).
+  const browser = await Camoufox({ headless: 'virtual' });
+  await browser.close();
+  const after = active();
+  if (!after) throw new Error('Camoufox reported no active build after install. Run `oranze doctor`.');
+  console.log(
+    `\n✅ Camoufox installed:\n  ${after.path}\n\n` +
+      'Next: add oranze to your MCP client, then ask your agent to log in to Shopee.',
+  );
+}
+
+async function run(cmd: string | undefined, args: string[]): Promise<void> {
+  switch (cmd) {
+    case undefined:
+      // index.js starts the server on import, so configs that still point at
+      // build/index.js directly keep working.
+      await import('./index.js');
+      return;
+    case 'daemon':
+      return (await import('./daemon.js')).runDaemon();
+    case 'install':
+      return install();
+    case 'login':
+      return (await import('./login.js')).login();
+    case 'doctor': {
+      const { runDoctor } = await import('./doctor.js');
+      process.exitCode = await runDoctor({
+        nodeRange: NODE_RANGE,
+        checkLogin: args.includes('--login'),
+      });
+      return;
+    }
+    case 'help':
+    case '-h':
+    case '--help':
+      console.log(HELP);
+      return;
+    case '-v':
+    case '--version':
+      console.log(VERSION);
+      return;
+    default:
+      console.error(`Unknown command: ${cmd}\n\n${HELP}`);
+      process.exitCode = 2;
+  }
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+run(cmd, args).catch((err: unknown) => {
+  console.error(`oranze ${cmd}: ${err instanceof Error ? err.message : String(err)}`);
+  process.exitCode = 1;
+});
