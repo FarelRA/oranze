@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { OranzeAPIError, oranzeCaptureAll, oranzeUrl } from '../../api/client.js';
 import type { CollectedResponse } from '../../browser/capture.js';
 import { CURRENCY } from '../../browser/config.js';
-import { amount, formatPrice, truncate } from '../../utils/format.js';
+import { amount, formatPrice } from '../../utils/format.js';
 import { ACCOUNT_READ, defineTool, limitArg } from '../shared.js';
 
 /** "label_order_completed" → "Order completed". Shopee sends translation keys. */
@@ -38,7 +38,7 @@ export const orderItems = (card: OrderCard): OrderItem[] =>
 export function orderItemText(it: OrderItem, currency: string): string {
   const price = it.order_price ?? it.item_price;
   return (
-    `${truncate(it.name, 90)}${it.model_name ? ` (${it.model_name})` : ''} × ${it.amount}` +
+    `${it.name}${it.model_name ? ` (${it.model_name})` : ''} × ${it.amount}` +
     (price !== undefined ? ` · ${formatPrice(price, currency)}` : '')
   );
 }
@@ -135,7 +135,7 @@ export function registerGetOrders(): void {
           .enum(['all', 'to_ship', 'to_receive', 'completed', 'cancelled'])
           .default('all')
           .describe('Which purchase tab to read (default: all)'),
-        limit: limitArg(30, 10, 'orders'),
+        limit: limitArg(10,  'orders'),
       },
       outputSchema: {
         status: z.string(),

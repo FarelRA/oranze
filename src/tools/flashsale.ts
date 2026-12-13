@@ -49,7 +49,7 @@ export function registerFlashSaleTools(): void {
         "Show Shopee's current Flash Sale: the session's time window, the upcoming sessions, and the deals with " +
         'flash price, original price, discount, how much of the flash stock is sold, and product URLs. ' +
         'A higher `limit` takes longer, because deals load as the page scrolls.',
-      inputSchema: { limit: limitArg(60, 20, 'deals to list') },
+      inputSchema: { limit: limitArg(20,  'deals to list') },
       outputSchema: {
         session: z
           .object({

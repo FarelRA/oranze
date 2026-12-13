@@ -11,7 +11,6 @@ import { ToolError } from '../utils/errors.js';
 import { formatCount } from '../utils/format.js';
 import {
   formatReview,
-  MAX_PAGE,
   REVIEW_FILTERS,
   REVIEWS_PER_PAGE,
   starBreakdown,
@@ -83,9 +82,8 @@ export function registerReviewTools(): void {
           .number()
           .int()
           .min(1)
-          .max(MAX_PAGE)
           .default(1)
-          .describe(`Review page, 1-${MAX_PAGE} (${REVIEWS_PER_PAGE} reviews each; default: 1)`),
+          .describe(`Review page (${REVIEWS_PER_PAGE} reviews each; default: 1)`),
       },
       outputSchema: {
         product: z.object({
@@ -231,9 +229,7 @@ export function registerReviewTools(): void {
             `⚠️ Only reached page ${reachedPage} of the ${page} requested. There are no more reviews.`,
           );
         } else if (
-          last.data?.has_more !== false &&
-          ratings.length === REVIEWS_PER_PAGE &&
-          page < MAX_PAGE
+          last.data?.has_more !== false && ratings.length === REVIEWS_PER_PAGE
         ) {
           lines.push('', `📄 Use page=${page + 1} for more.`);
         }

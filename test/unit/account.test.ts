@@ -121,7 +121,7 @@ test('formatNotification: title, time, order link and body', () => {
   assert.ok(out.endsWith('Rate your items'));
 });
 
-test('formatOrderDetail: distinct subtotal and tracking overflow note', () => {
+test('formatOrderDetail: distinct subtotal and every tracking event', () => {
   const text = formatOrderDetail('42', {
     status: { status_label: { text: 'label_completed' } },
     info_card: {
@@ -143,7 +143,8 @@ test('formatOrderDetail: distinct subtotal and tracking overflow note', () => {
     },
   } as unknown as OrderDetail);
   assert.ok(text.includes('Subtotal: Rp9.000'));
-  assert.ok(text.includes('and 2 more tracking events'));
+  assert.ok(text.includes('Event 7'), 'the eighth tracking event is shown, not clipped');
+  assert.ok(!text.includes('more tracking events'));
 });
 
 test('formatNotification: order ids carry a deep link', () => {

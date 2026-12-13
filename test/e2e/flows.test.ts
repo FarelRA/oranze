@@ -39,7 +39,8 @@ test('tool flows over a fake browser, through the daemon', { timeout: 180000 }, 
     const detail = await client.toolsCall('get_product_detail', { shopId: '222', itemId: '111' });
     assert.equal(detail.structuredContent.title, 'Mouse Wireless');
     assert.equal(detail.structuredContent.location, 'Jakarta');
-    assert.ok(detail.content[0].text.includes('truncated here'));
+    assert.ok(!detail.content[0].text.includes('truncated here'));
+    assert.ok(detail.structuredContent.description.length > 400, 'full description in structured output');
 
     const variants = await client.toolsCall('get_product_variants', { shopId: '222', itemId: '111' });
     assert.equal(variants.structuredContent.variants[0].modelId, '1');

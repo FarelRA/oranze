@@ -15,7 +15,6 @@ import type { OptionLabel } from '../cart/buy-box.js';
 const SELECT_API = 'cart_panel/select_variation_pc';
 
 /** A ceiling for pathological listings; the time budget normally stops the loop first. */
-const MAX_STOCK_LOOKUPS = 30;
 
 /**
  * Wall-clock budget for a stock lookup, page load included. Lookups stop once
@@ -89,8 +88,7 @@ export function stockTargets(item: PdpItem | undefined, match?: string): StockTa
       }
       return [{ name: m.name, labels }];
     })
-    .filter((t) => t.labels.length > 0)
-    .slice(0, MAX_STOCK_LOOKUPS);
+    .filter((t) => t.labels.length > 0);
 }
 
 /**

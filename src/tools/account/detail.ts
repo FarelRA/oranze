@@ -95,13 +95,8 @@ export function formatOrderDetail(orderId: string, d: OrderDetail): string {
     if (carrier) lines.push(`  Courier: ${carrier}`);
     for (const parcel of parcels) {
       if (parcel.tracking_number) lines.push(`  Tracking no.: ${parcel.tracking_number}`);
-      for (const ev of (parcel.tracking_info_list ?? []).slice(0, 6)) {
+      for (const ev of parcel.tracking_info_list ?? []) {
         lines.push(`  • ${formatDateTime(ev.ctime)} · ${(ev.description ?? '').trim()}`);
-      }
-      if ((parcel.tracking_info_list?.length ?? 0) > 6) {
-        lines.push(
-          `  … and ${(parcel.tracking_info_list?.length ?? 0) - 6} more tracking events (see the order page).`,
-        );
       }
     }
   }

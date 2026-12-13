@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { collectedJson, OranzeAPIError, oranzeCaptureAll, oranzeUrl } from '../../api/client.js';
 import type { CollectedResponse } from '../../browser/capture.js';
 import { BASE_URL } from '../../browser/config.js';
-import { formatDateTime, truncate } from '../../utils/format.js';
+import { formatDateTime } from '../../utils/format.js';
 import { ACCOUNT_READ, defineTool, limitArg } from '../shared.js';
 
 /** Notification page tab → Shopee's `action_cate`. */
@@ -40,7 +40,7 @@ export function formatNotification(a: NotificationAction, index: number): string
   const link = a.id_info?.orderid
     ? ` | 🔗 ${BASE_URL}/user/purchase/order/${a.id_info.orderid}`
     : '';
-  return `${index}. ${title ? `**${title}**` : ''}${when ? ` (${when})` : ''}${order}${link}\n   ${truncate(body, 240)}`;
+  return `${index}. ${title ? `**${title}**` : ''}${when ? ` (${when})` : ''}${order}${link}\n   ${body}`;
 }
 
 export function registerGetNotifications(): void {
@@ -54,7 +54,7 @@ export function registerGetNotifications(): void {
           .enum(['order', 'promotion', 'shopee'])
           .default('order')
           .describe('Notification tab (default: order)'),
-        limit: limitArg(20, 10, 'notifications'),
+        limit: limitArg(10,  'notifications'),
       },
       outputSchema: {
         category: z.string(),

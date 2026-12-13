@@ -54,7 +54,7 @@ export function registerGetCoins(): void {
       const lines = [`🪙 **Shopee Coins:** ${formatCount(balance)}`];
       if (tx.length) {
         lines.push('', '**Recent transactions:**');
-        for (const t of tx.slice(0, 10)) {
+        for (const t of tx) {
           const amt = (t.amount ?? 0) / 100000;
           lines.push(
             `  • ${amt > 0 ? '+' : ''}${formatCount(amt)}${t.name || t.reason ? ` · ${t.name ?? t.reason}` : ''}${t.ctime ? ` (${formatDateTime(t.ctime)})` : ''}`,
@@ -67,7 +67,7 @@ export function registerGetCoins(): void {
         text: lines.join('\n'),
         data: {
           balance,
-          transactions: tx.slice(0, 10).map((t) => ({
+          transactions: tx.map((t) => ({
             amount: (t.amount ?? 0) / 100000,
             label: t.name ?? t.reason ?? null,
             date: t.ctime ? new Date(t.ctime * 1000).toISOString() : null,
