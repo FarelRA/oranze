@@ -91,11 +91,14 @@ export function debug(msg: string): void {
 // No user_agent/viewport overrides: Camoufox draws a coherent fingerprint
 // (UA, screen, GPU, fonts, voices) per launch, and a hand-set value would
 // contradict it. The rest of the fully-featured preset is Camoufox's own
-// defaults, deliberately left alone: the bundled uBlock addon, canvas-noise
-// auto-cover when the drawn identity claims another OS/GPU, WebRTC IP
+// defaults, deliberately left alone: the bundled uBlock addon, WebRTC IP
 // spoofing, host media features, and the managed pinned browser build.
 // `geoip: false` keeps locale/timezone pinned to the Shopee region above
 // instead of deriving them from this host's public IP.
+// `canvas_noise: false` keeps stock canvas/WebGL readback: the auto-cover
+// (random readback data whenever the drawn identity claims another OS/GPU)
+// only earns a LeakWarning on every launch, and the virtual-display browser
+// presents this machine's real canvas regardless.
 export function camoOptions(headless: 'virtual' | false) {
   return {
     persistent_context: true as const,
@@ -105,5 +108,6 @@ export function camoOptions(headless: 'virtual' | false) {
     timezoneId: TIMEZONE,
     humanize: true,
     geoip: false,
+    canvas_noise: false,
   };
 }
