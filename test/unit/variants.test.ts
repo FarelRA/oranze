@@ -72,9 +72,27 @@ test('stockTargets: one target per model across multiple axes, filtered by match
     ],
   } as PdpItem;
   assert.deepEqual(stockTargets(item), [
-    { name: 'Red,S', labels: ['Red', 'S'] },
-    { name: 'Red,L', labels: ['Red', 'L'] },
-    { name: 'Blue,S', labels: ['Blue', 'S'] },
+    {
+      name: 'Red,S',
+      labels: [
+        { label: 'Red', optional: false },
+        { label: 'S', optional: false },
+      ],
+    },
+    {
+      name: 'Red,L',
+      labels: [
+        { label: 'Red', optional: false },
+        { label: 'L', optional: false },
+      ],
+    },
+    {
+      name: 'Blue,S',
+      labels: [
+        { label: 'Blue', optional: false },
+        { label: 'S', optional: false },
+      ],
+    },
   ]);
   assert.deepEqual(
     stockTargets(item, 'blue').map((t) => t.name),
@@ -97,7 +115,7 @@ test('buildVariantRows: exact zero stock stays zero, before-discount passes thro
   assert.equal(rows[1].inStock, undefined);
 });
 
-test('stockTargets: single-option tiers need no clicks', () => {
+test('stockTargets: a single-option tier is an optional click', () => {
   const item = {
     item_id: 1,
     shop_id: 1,
@@ -105,6 +123,8 @@ test('stockTargets: single-option tiers need no clicks', () => {
     tier_variations: [{ name: 'Colour', options: ['Red'] }],
     models: [{ model_id: 1, name: 'Red', price: 1, extinfo: { tier_index: [0] } }],
   } as unknown as PdpItem;
-  assert.deepEqual(stockTargets(item), []);
+  assert.deepEqual(stockTargets(item), [
+    { name: 'Red', labels: [{ label: 'Red', optional: true }] },
+  ]);
 });
 

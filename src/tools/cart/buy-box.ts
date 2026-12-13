@@ -11,8 +11,20 @@ import type { ProductIds } from '../shared.js';
 import { formatAdded } from './format.js';
 import { useControl } from './rows.js';
 
-/** The option labels (one per tier) that select `model` on the product page. */
-export function modelOptionLabels(item: PdpItem, model: PdpModel): string[] | null {
+/**
+ * One option to click to select a model. `optional` marks a tier with a
+ * single option: Shopee usually renders no selector for it, but gift/bonus
+ * tiers do render one, and leaving it unclicked silently blocks Add to Cart
+ * (the button stays enabled and does nothing). Optional clicks may be
+ * skipped when no button is rendered; required ones must land.
+ */
+export interface OptionLabel {
+  label: string;
+  optional: boolean;
+}
+
+/** The option labels (one per real tier) that select `model` on the product page. */
+export function modelOptionLabels(item: PdpItem, model: PdpModel): OptionLabel[] | null {
   const real = optionTiers(item);
   if (real.length === 0) return [];
   // tier_index is positional over every tier, placeholders included.
@@ -22,8 +34,9 @@ export function modelOptionLabels(item: PdpItem, model: PdpModel): string[] | nu
   const picks = tiers.map((t, i) => (real.includes(t) ? t.options[indexes[i]] : ''));
   const valid = picks.every((l, i) => !real.includes(tiers[i]) || (l ?? '').trim() !== '');
   if (!valid) return null;
-  // Shopee renders no selector for a tier with a single option: nothing to click.
-  return picks.filter((_, i) => real.includes(tiers[i]) && tiers[i].options.length > 1);
+  return tiers.flatMap((t, i) =>
+    real.includes(t) ? [{ label: picks[i], optional: t.options.length === 1 }] : [],
+  );
 }
 
 const ADD_TO_CART =
@@ -86,13 +99,15 @@ export function pickModel(item: PdpItem, modelId?: string): PdpModel | undefined
 }
 
 /** Click each option label that selects the model, waiting for Shopee to register each one. */
-async function selectVariantOptions(page: Page, labels: string[]): Promise<void> {
+async function selectVariantOptions(page: Page, labels: OptionLabel[]): Promise<void> {
   await waitForButton(page, ADD_TO_CART);
   // The buy box renders before React attaches its handlers; let it settle.
   await page.waitForTimeout(1500);
-  for (const label of labels) {
+  for (const { label, optional } of labels) {
     const selected = await clickForResponse(page, exactly(label), SELECT_API, 6000);
     if (selected === undefined) {
+      // No rendered button: fine for a single-option tier, fatal otherwise.
+      if (optional) continue;
       throw new ToolError(`Could not select the "${label}" option on the page. Nothing was added.`);
     }
     if (!selected) {

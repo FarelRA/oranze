@@ -10,6 +10,7 @@ import { debug } from '../../browser/config.js';
 import { envMs } from '../../utils/env.js';
 import { formatCount } from '../../utils/format.js';
 import { modelOptionLabels } from '../cart/buy-box.js';
+import type { OptionLabel } from '../cart/buy-box.js';
 
 const SELECT_API = 'cart_panel/select_variation_pc';
 
@@ -64,7 +65,7 @@ export function buildVariantRows(
 export interface StockTarget {
   name: string;
   /** Option labels to click, one per real tier, that select this model. */
-  labels: string[];
+  labels: OptionLabel[];
 }
 
 /**
@@ -82,7 +83,7 @@ export function stockTargets(item: PdpItem | undefined, match?: string): StockTa
       if (
         needle &&
         !m.name.toLowerCase().includes(needle) &&
-        !labels.some((l) => l.toLowerCase().includes(needle))
+        !labels.some((l) => l.label.toLowerCase().includes(needle))
       ) {
         return [];
       }
@@ -110,7 +111,7 @@ export function lookUpStock(
       const data = await collectedJson<PdpResponse>(got, 'pdp/get_pc', { timeoutMs: 30000 });
       const targets = stockTargets(data?.data?.item, match);
       if (!targets.length) return { data, stockByName, wanted: 0 };
-      if (!(await waitForButton(page, exactly(...targets[0].labels)))) {
+      if (!(await waitForButton(page, exactly(...targets[0].labels.map((l) => l.label))))) {
         debug('Variant options never rendered; skipping stock lookups');
         return { data, stockByName, wanted: targets.length };
       }
@@ -121,7 +122,7 @@ export function lookUpStock(
       for (const target of targets) {
         if (spent) break;
         let selected: Awaited<ReturnType<typeof clickForResponse>>;
-        for (const label of target.labels) {
+        for (const { label, optional } of target.labels) {
           // Each lookup is a full round trip, so check the budget before starting
           // another rather than discovering mid-flight that we've overrun.
           const remaining = deadline - Date.now();
@@ -138,6 +139,8 @@ export function lookUpStock(
             timeoutMs,
             remaining >= 2 * timeoutMs ? 2 : 1,
           );
+          // No rendered button for a single-option tier: nothing to click.
+          if (selected === undefined && optional) continue;
           if (!selected) break;
         }
         const json = (await selected?.json().catch(() => null)) as

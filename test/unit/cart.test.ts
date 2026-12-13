@@ -93,7 +93,10 @@ test('modelOptionLabels: maps a model’s tier indexes to option labels', () => 
     price: 1,
     extinfo: { tier_index: [1, 1] },
   } as PdpModel;
-  assert.deepEqual(modelOptionLabels(item, model), ['Biru', 'L']);
+  assert.deepEqual(modelOptionLabels(item, model), [
+    { label: 'Biru', optional: false },
+    { label: 'L', optional: false },
+  ]);
 });
 
 test('modelOptionLabels: null when the indexes don’t line up with the tiers', () => {
@@ -112,7 +115,7 @@ test('modelOptionLabels: a listing without variants needs no clicks', () => {
   assert.deepEqual(modelOptionLabels(item, { model_id: 1, name: '', price: 1 }), []);
 });
 
-test('modelOptionLabels: a single-option tier has no selector to click', () => {
+test('modelOptionLabels: a single-option tier is an optional click', () => {
   const item = {
     item_id: 1,
     shop_id: 1,
@@ -123,10 +126,13 @@ test('modelOptionLabels: a single-option tier has no selector to click', () => {
     ],
   } as PdpItem;
   const model = { model_id: 9, name: 'x', price: 1, extinfo: { tier_index: [0, 1] } } as PdpModel;
-  assert.deepEqual(modelOptionLabels(item, model), ['L']);
+  assert.deepEqual(modelOptionLabels(item, model), [
+    { label: 'EM16 Black', optional: true },
+    { label: 'L', optional: false },
+  ]);
   const single = { ...item, tier_variations: [{ name: 'Model', options: ['EM16 Black'] }] };
   const only = { model_id: 9, name: 'x', price: 1, extinfo: { tier_index: [0] } } as PdpModel;
-  assert.deepEqual(modelOptionLabels(single, only), []);
+  assert.deepEqual(modelOptionLabels(single, only), [{ label: 'EM16 Black', optional: true }]);
 });
 
 test('pickModel: the only variant by default, the requested one by id', () => {
@@ -190,7 +196,7 @@ test('modelOptionLabels: a placeholder tier beside a real one is skipped by posi
     ],
   } as PdpItem;
   const model = { model_id: 9, name: 'L', price: 1, extinfo: { tier_index: [0, 1] } } as PdpModel;
-  assert.deepEqual(modelOptionLabels(item, model), ['L']);
+  assert.deepEqual(modelOptionLabels(item, model), [{ label: 'L', optional: false }]);
 });
 
 test('matchCartLine: by item, by item and variant, and never a guess between variants', () => {
