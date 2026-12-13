@@ -12,7 +12,7 @@ const HELP = `oranze ${VERSION}: an MCP server for exploring Shopee through your
 
 Usage:
   oranze            Start the MCP server over stdio (your MCP client runs this)
-  oranze install    Download the Camoufox browser now, instead of on first use
+  oranze install    Download the Camoucat browser now, instead of on first use
   oranze login      Open a browser window and sign in to Shopee once
   oranze doctor     Check your setup (add --login to also check the saved session)
   oranze --help     Show this help
@@ -22,22 +22,22 @@ Not installed globally? Run any command as: npx -y @farelra/oranze <command>
 With an MCP client running, ask your agent to log in instead: it uses the server's own window.`;
 
 async function install(): Promise<void> {
-  const { Camoufox, listInstalled } = await import('camoufox');
+  const { Camoucat, listInstalled } = await import('camoucat');
   const active = () => listInstalled().find((v) => v.isActive);
   const before = active();
   if (before) {
     console.log(
-      `Camoufox ${before.version.version}-${before.version.build} is already installed:\n  ${before.path}`,
+      `Camoucat ${before.version.version}-${before.version.build} is already installed:\n  ${before.path}`,
     );
     return;
   }
   // First launch downloads the pinned browser build (and prints progress).
-  const browser = await Camoufox({ headless: 'virtual' });
+  const browser = await Camoucat({ headless: 'virtual' });
   await browser.close();
   const after = active();
-  if (!after) throw new Error('Camoufox reported no active build after install. Run `oranze doctor`.');
+  if (!after) throw new Error('Camoucat reported no active build after install. Run `oranze doctor`.');
   console.log(
-    `\n✅ Camoufox installed:\n  ${after.path}\n\n` +
+    `\n✅ Camoucat installed:\n  ${after.path}\n\n` +
       'Next: add oranze to your MCP client, then ask your agent to log in to Shopee.',
   );
 }

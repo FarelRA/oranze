@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { listInstalled } from 'camoufox';
+import { listInstalled } from 'camoucat';
 import { PROFILE_DIR } from './browser/config.js';
 import { closeContext, getContext, isLoggedIn } from './browser/context.js';
 import { profileInUseMessage, profileLockHolder } from './profile-lock.js';
@@ -58,7 +58,7 @@ export function xvfbCheck(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): Ch
 }
 
 function binaryCheck(): Check {
-  const label = 'Camoufox';
+  const label = 'Camoucat';
   const installed = listInstalled();
   const active = installed.find((v) => v.isActive);
   if (active) {
@@ -72,7 +72,7 @@ function binaryCheck(): Check {
     ? {
         label,
         status: 'fail',
-        detail: 'a Camoufox build is downloaded but none is active',
+        detail: 'a Camoucat build is downloaded but none is active',
         fix: 'Run `npx -y @farelra/oranze install`',
       }
     : {
@@ -141,7 +141,7 @@ async function loginCheck(enabled: boolean, earlier: Check[]): Promise<Check> {
       label,
       status: 'fail',
       detail: `could not verify sign-in: ${err instanceof Error ? err.message : String(err)}`,
-      fix: 'Fix the Camoufox check above, then run `oranze doctor --login` again',
+      fix: 'Fix the Camoucat check above, then run `oranze doctor --login` again',
     };
   } finally {
     await closeContext().catch(() => {});

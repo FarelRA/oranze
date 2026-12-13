@@ -19,7 +19,7 @@ An [MCP](https://modelcontextprotocol.io/) server that lets your AI agent explor
 
 ## Background
 
-Shopee only serves its product, cart and account data to requests that its own app makes from a real browser, with per request signatures that cannot be minted outside that app. Copying those requests by hand is fragile and detectable. `oranze` takes the other path: it drives [Camoufox](https://camoufox.com/) (a fingerprint patched Firefox) with a persistent profile that you sign in to once, navigates to the real Shopee pages, and reads the responses Shopee's own app fires while the page works. Writes are never hand crafted either: the tools click Shopee's own buttons (Add to Cart, the cart quantity steppers and Delete, the heart, Follow, Claim) and wait for Shopee to confirm.
+Shopee only serves its product, cart and account data to requests that its own app makes from a real browser, with per request signatures that cannot be minted outside that app. Copying those requests by hand is fragile and detectable. `oranze` takes the other path: it drives [Camoucat](https://github.com/daijro/camoucat) (a fingerprint patched Firefox) with a persistent profile that you sign in to once, navigates to the real Shopee pages, and reads the responses Shopee's own app fires while the page works. Writes are never hand crafted either: the tools click Shopee's own buttons (Add to Cart, the cart quantity steppers and Delete, the heart, Follow, Claim) and wait for Shopee to confirm.
 
 Differences from a plain HTTP scraper: prices and stock come from signed in pages, so they match what you see in your browser; the session is yours, stored locally; and nothing is sent anywhere except to Shopee. 
 
@@ -29,7 +29,7 @@ Differences from a plain HTTP scraper: prices and stock come from signed in page
 - An MCP client (Claude Desktop, Cursor, opencode, or any client that speaks MCP over stdio).
 - A Shopee account, to sign in once. The session is saved in a local browser profile (`~/.oranze/firefox-profile` by default).
 - On Linux servers, Xvfb (the browser runs on a virtual display). `oranze doctor` checks for it.
-- Internet access on first use: the Camoufox browser build downloads once (into the Camoufox cache) and is reused after that.
+- Internet access on first use: the Camoucat browser build downloads once (into the Camoucat cache) and is reused after that.
 
 ## Installation
 
@@ -151,7 +151,7 @@ The same binary is a small CLI. With no subcommand it serves MCP over stdio, whi
 | Command | What it does |
 |---|---|
 | `oranze` | Start the MCP server over stdio |
-| `oranze install` | Download the Camoufox browser now instead of on first use |
+| `oranze install` | Download the Camoucat browser now instead of on first use |
 | `oranze login` | Open a visible window and sign in to Shopee once |
 | `oranze doctor` | Check the setup. Add `--login` to also verify the saved session |
 | `oranze --help` | Show help |
@@ -228,7 +228,7 @@ Locale and timezone follow the domain unless you override them: `.id` gives `id-
 ## How it works
 
 - Your MCP client talks to a thin frontend (`src/index.ts`). The first client spawns one background daemon (`src/daemon.ts`, detached) and every other client attaches to it over the Unix socket at `~/.oranze/daemon.sock`.
-- The daemon owns the only browser: Camoufox on a virtual display, one persistent profile (`~/.oranze/firefox-profile`), partly so Shopee sees one consistent signed in session instead of a new browser per client.
+- The daemon owns the only browser: Camoucat on a virtual display, one persistent profile (`~/.oranze/firefox-profile`), partly so Shopee sees one consistent signed in session instead of a new browser per client.
 - Each tool call opens its own tab in that browser, uses it, and closes it. No tab pool, no queue, no waiting for a free slot.
 - While a page works, the daemon collects the responses Shopee's app fires (product, search, cart, order, and so on) and hands the tool the matching payload. Tools never invent signed requests.
 - Every write waits for Shopee's own confirmation response before reporting success, and re-checks current state first, so repeating a call that is already satisfied changes nothing.
@@ -267,7 +267,7 @@ npm run dev            # run the server from source with tsx watch
 
 Notes for contributors:
 
-- The unit and end to end suites need no Shopee account and no network. The e2e suite injects a stand in Camoufox through Node module hooks and drives canned Shopee pages, so it exercises the daemon, the tools and the CLI exactly as production runs them, minus the real browser. Run `npm run build` before the e2e suite, since the CLI tests spawn `build/cli.js`.
+- The unit and end to end suites need no Shopee account and no network. The e2e suite injects a stand in Camoucat through Node module hooks and drives canned Shopee pages, so it exercises the daemon, the tools and the CLI exactly as production runs them, minus the real browser. Run `npm run build` before the e2e suite, since the CLI tests spawn `build/cli.js`.
 - Code layout: `src/daemon.ts` and `src/daemon-client.ts` (the shared daemon), `src/browser/` (context, capture, buttons, config), `src/api/` (capture helpers and response types), `src/tools/` (one module per tool group, with domain submodules), `src/utils/` (formatting, cache, errors), `test/unit/` (one file per area), `test/e2e/` (harness, flows, lifecycle, cli), `test/helpers/` (shared fixtures and the fake DOM).
 - Keep one direct way of doing each thing. If a page flow breaks, fix that flow; do not add fallbacks, pools, queues or cooldowns around it.
 - Every tool must keep a structured `outputSchema`. New tools belong in `src/tools/` and register themselves in `src/tools/register.ts`.
@@ -277,7 +277,7 @@ Notes for contributors:
 
 Maintained by [FarelRA](https://github.com/FarelRA).
 
-Built with the [Model Context Protocol](https://modelcontextprotocol.io/), [Camoufox](https://camoufox.com/), and [Playwright](https://playwright.dev/). Thanks to the Shopee and Camoufox teams for the platforms this rides on, and to everyone who reports bugs with a `doctor` output attached.
+Built with the [Model Context Protocol](https://modelcontextprotocol.io/), [Camoucat](https://github.com/daijro/camoucat), and [Playwright](https://playwright.dev/). Thanks to the Shopee and Camoucat teams for the platforms this rides on, and to everyone who reports bugs with a `doctor` output attached.
 
 ## License
 

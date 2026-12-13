@@ -74,7 +74,7 @@ export const CURRENCY = region.currency;
 export const PROFILE_DIR =
   process.env.ORANZE_PROFILE_DIR || path.join(os.homedir(), '.oranze', 'firefox-profile');
 
-// The browser always runs on Camoufox's virtual display: a headed browser
+// The browser always runs on Camoucat's virtual display: a headed browser
 // inside its own Xvfb display with no physical window and no plain-headless
 // detection tell. There is no mode to switch and no fallback: if Xvfb is
 // missing, `doctor` says to install it and the launch fails loudly.
@@ -88,9 +88,9 @@ export function debug(msg: string): void {
   if (DEBUG) process.stderr.write(`[oranze] ${msg}\n`);
 }
 
-// No user_agent/viewport overrides: Camoufox draws a coherent fingerprint
+// No user_agent/viewport overrides: Camoucat draws a coherent fingerprint
 // (UA, screen, GPU, fonts, voices) per launch, and a hand-set value would
-// contradict it. The rest of the fully-featured preset is Camoufox's own
+// contradict it. The rest of the fully-featured preset is Camoucat's own
 // defaults, deliberately left alone: the bundled uBlock addon, WebRTC IP
 // spoofing, host media features, and the managed pinned browser build.
 // `geoip: false` keeps locale/timezone pinned to the Shopee region above

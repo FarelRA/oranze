@@ -64,7 +64,7 @@ test('the server exits when the client closes its stdin', { timeout: 15000 }, as
     process.execPath,
     ['--import', 'tsx', '--import', keepAlive, 'src/index.ts'],
     {
-      // No browser is launched at startup, so this never touches Camoufox.
+      // No browser is launched at startup, so this never touches Camoucat.
       stdio: ['pipe', 'pipe', 'inherit'],
     },
   );
@@ -95,7 +95,7 @@ test('quitting waits for the browser to finish closing', { timeout: 15000 }, asy
   // flushes cookies. stdin emits `end` and then `close`; the second event must
   // not cut the first one's close short.
   const browser = `
-    export const Camoufox = async () => {
+    export const Camoucat = async () => {
       process.stderr.write('browser launched\\n');
       return {
         on() { return this; },
@@ -110,7 +110,7 @@ test('quitting waits for the browser to finish closing', { timeout: 15000 }, asy
   const hooks = `
     const stub = 'data:text/javascript,' + encodeURIComponent(${JSON.stringify(browser)});
     export const resolve = (specifier, context, next) =>
-      specifier === 'camoufox' ? { url: stub, shortCircuit: true } : next(specifier, context);`;
+      specifier === 'camoucat' ? { url: stub, shortCircuit: true } : next(specifier, context);`;
   const useStub =
     'data:text/javascript,' +
     encodeURIComponent(
@@ -120,7 +120,7 @@ test('quitting waits for the browser to finish closing', { timeout: 15000 }, asy
   const stubHome = mkdtempSync(path.join(os.tmpdir(), 'oranze-daemon-test-'));
   const server = spawn(process.execPath, ['--import', 'tsx', '--import', useStub, 'src/index.ts'], {
     // check_login_status below launches the browser, in the daemon this
-    // frontend spawns. NODE_OPTIONS carries the camoufox stub into it, and
+    // frontend spawns. NODE_OPTIONS carries the camoucat stub into it, and
     // HOME isolates its socket and profile from any real daemon.
     env: {
       ...process.env,

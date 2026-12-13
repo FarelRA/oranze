@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-// A stand-in Camoufox browser: pages emit canned responses (from
+// A stand-in Camoucat browser: pages emit canned responses (from
 // FAKE_ROUTES_JSON) on goto/type, cookies come from FAKE_COOKIES_JSON, and
 // listInstalled reads FAKE_INSTALLED_JSON. Kept free of backticks and
 // template placeholders so it can live inside this template literal.
@@ -121,14 +121,14 @@ class FakeContext{
   async newPage(){const p=new FakePage(this); this._pages.push(p); return p;}
   async close(){for(const p of this._pages)p._closed=true; this._pages=[];}
 }
-export const Camoufox=async()=>{process.env.FAKE_INSTALLED_JSON=JSON.stringify([{version:{version:'158.0.1',build:'beta.41'},path:'/fake/camoufox',isActive:true}]);return new FakeContext();};
+export const Camoucat=async()=>{process.env.FAKE_INSTALLED_JSON=JSON.stringify([{version:{version:'159.0',build:'beta.46'},path:'/fake/camoucat',isActive:true}]);return new FakeContext();};
 export const listInstalled=()=>{try{return JSON.parse(process.env.FAKE_INSTALLED_JSON||'[]')}catch{return[]}};
 `;
 const fakeUrl = 'data:text/javascript,' + encodeURIComponent(FAKE_BROWSER);
 const hooks =
   'const stub=' +
   JSON.stringify(fakeUrl) +
-  ";export const resolve=(s,c,n)=>s==='camoufox'?{url:stub,shortCircuit:true}:n(s,c);";
+  ";export const resolve=(s,c,n)=>s==='camoucat'?{url:stub,shortCircuit:true}:n(s,c);";
 export const useStub =
   'data:text/javascript,' +
   encodeURIComponent(

@@ -24,7 +24,7 @@ test('cli subprocesses: help, version, unknown, install, doctor, login', { timeo
     const installed = await runCli(['install'], {
       ...baseEnv,
       FAKE_INSTALLED_JSON: JSON.stringify([
-        { version: { version: '158.0.1', build: 'beta.41' }, path: '/fake/camoufox', isActive: true },
+        { version: { version: '159.0', build: 'beta.46' }, path: '/fake/camoucat', isActive: true },
       ]),
     });
     assert.equal(installed.code, 0);
@@ -32,7 +32,7 @@ test('cli subprocesses: help, version, unknown, install, doctor, login', { timeo
 
     const fresh = await runCli(['install'], { ...baseEnv, FAKE_INSTALLED_JSON: '[]' });
     assert.equal(fresh.code, 0);
-    assert.ok(fresh.stdout.includes('Camoufox installed'));
+    assert.ok(fresh.stdout.includes('Camoucat installed'));
 
     const doctorHome = mkdtempSync(path.join(os.tmpdir(), 'shopee-doctor-test-'));
     try {
@@ -44,7 +44,7 @@ test('cli subprocesses: help, version, unknown, install, doctor, login', { timeo
         HOME: doctorHome,
         NODE_OPTIONS: `--import ${useStub}`,
         FAKE_INSTALLED_JSON: JSON.stringify([
-          { version: { version: '158.0.1', build: 'beta.41' }, path: '/fake/camoufox', isActive: true },
+          { version: { version: '159.0', build: 'beta.46' }, path: '/fake/camoucat', isActive: true },
         ]),
         FAKE_COOKIES_JSON: JSON.stringify([{ name: 'SPC_U', value: '123456' }]),
       });

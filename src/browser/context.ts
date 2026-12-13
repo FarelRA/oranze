@@ -1,4 +1,4 @@
-import { Camoufox } from 'camoufox';
+import { Camoucat } from 'camoucat';
 import type { BrowserContext } from 'playwright-core';
 import { envMs } from '../utils/env.js';
 import { BASE_URL, camoOptions, debug, LOCALE, PROFILE_DIR, TIMEZONE } from './config.js';
@@ -8,26 +8,26 @@ import { idleTimer } from './idle.js';
 //
 // Shopee gates product data behind per-request anti-fraud signatures that only
 // its own SDK, running in a non-detected browser, can mint. So we drive
-// Camoufox (a fingerprint-patched Firefox) against a persistent profile the
+// Camoucat (a fingerprint-patched Firefox) against a persistent profile the
 // user logs into once, in a terminal (`oranze login`). We never
 // hand-craft the signed request. Instead we navigate to the relevant page and
 // intercept the response Shopee's app fires (see captureJson).
 
 async function createContext(): Promise<BrowserContext> {
   debug(
-    `Launching Camoufox (virtual display, locale=${LOCALE}, tz=${TIMEZONE}) ` +
+    `Launching Camoucat (virtual display, locale=${LOCALE}, tz=${TIMEZONE}) ` +
       `with profile: ${PROFILE_DIR}`,
   );
-  return Camoufox(camoOptions('virtual'));
+  return Camoucat(camoOptions('virtual'));
 }
 
 /** The visible-window twin of createContext, for interactive sign-in only. */
 async function createInteractiveContext(): Promise<BrowserContext> {
   debug(
-    `Launching Camoufox (visible window, locale=${LOCALE}, tz=${TIMEZONE}) ` +
+    `Launching Camoucat (visible window, locale=${LOCALE}, tz=${TIMEZONE}) ` +
       `with profile: ${PROFILE_DIR}`,
   );
-  return Camoufox(camoOptions(false));
+  return Camoucat(camoOptions(false));
 }
 
 function launchOnce(create: () => Promise<BrowserContext>): Promise<BrowserContext> {
