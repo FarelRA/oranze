@@ -8,7 +8,7 @@ import { ToolError } from '../utils/errors.js';
 import { formatCount } from '../utils/format.js';
 import { flattenSearchItems } from './search/cards.js';
 import { buildSearchPath, formatResultList, resultData, searchShape } from './search/format.js';
-import { defineTool, limitArg, numericId, READ_ONLY } from './shared.js';
+import { defineTool, fuzzyMatch, limitArg, numericId, READ_ONLY } from './shared.js';
 import { formatShop, formatShopResult } from './shop/format.js';
 
 
@@ -52,9 +52,9 @@ export function registerShopTools(): void {
         const data = await oranzeCapture<SearchUserResponse>(
           oranzeUrl(`/search_user?${new URLSearchParams({ keyword: query }).toString()}`),
           'search/search_user',
-        );
-        const shops = (data.data?.users ?? []).slice(0, limit);
-        const total = Math.max(data.data?.total_count ?? shops.length, shops.length);
+        ).catch(() => undefined);
+        const shops = (data?.data?.users ?? []).slice(0, limit);
+        const total = Math.max(data?.data?.total_count ?? shops.length, shops.length);
         const shopsData = shops.map((u) => ({
           shopId: String(u.shopid),
           username: u.username ?? null,
@@ -139,7 +139,67 @@ export function registerShopTools(): void {
           { checkLogin: async () => true },
         );
         if (!data.data?.shopid) {
-          throw new ToolError('Could not read shop data. Check the shopId or username.');
+          // Broaden: search by the handle/name to find the likely shop.
+          const want = handle ?? shopId ?? '';
+          const found = await oranzeCapture<SearchUserResponse>(
+            oranzeUrl(`/search_user?${new URLSearchParams({ keyword: want }).toString()}`),
+            'search/search_user',
+          ).catch(() => undefined);
+          const users = found?.data?.users ?? [];
+          const names = users.map((u) => `${u.shopname?.trim() || u.username || `Shop ${u.shopid}`} (${u.shopid}${u.username ? `, @${u.username}` : ''})`);
+          const fuzzy =
+            fuzzyMatch(want, users.map((u) => u.username ?? '')) ??
+            fuzzyMatch(want, users.map((u) => u.shopname ?? ''));
+          const retryId =
+            users.find((u) => (u.username ?? '') === fuzzy || (u.shopname ?? '') === fuzzy)?.shopid;
+          if (retryId) {
+            const retry = await oranzeCapture<ShopBaseResponse>(
+              oranzeUrl(`/shop/${retryId}`),
+              'shop/get_shop_base_v2',
+              { checkLogin: async () => true },
+            ).catch(() => undefined);
+            if (retry?.data?.shopid) {
+              const s2 = retry.data;
+              return {
+                text: `ℹ️ No shop named "${want}" was found directly; showing the closest search match.\n\n` + formatShop(s2),
+                data: {
+                  shopId: String(s2.shopid),
+                  name: s2.name,
+                  username: s2.account?.username ?? null,
+                  badges: [s2.is_official_shop ? 'Shopee Mall' : '', s2.is_preferred_plus_seller ? 'Star+' : '', s2.is_shopee_verified ? 'Verified' : ''].filter(Boolean),
+                  rating: s2.rating_star ?? null,
+                  productCount: s2.item_count ?? null,
+                  followerCount: s2.follower_count ?? null,
+                  responseRate: s2.response_rate ?? null,
+                  responseTimeSeconds: s2.response_time ?? null,
+                  joinedDate: s2.ctime ? new Date(s2.ctime * 1000).toISOString().slice(0, 10) : null,
+                  lastActiveAgoSeconds: s2.last_active_time ? Math.max(0, Math.floor(Date.now() / 1000) - s2.last_active_time) : null,
+                  vacation: Boolean(s2.vacation),
+                  description: s2.description?.trim() ?? null,
+                  url: `${BASE_URL}/${s2.account?.username ?? `shop/${s2.shopid}`}`,
+                },
+              };
+            }
+          }
+          return {
+            text: `ℹ️ Could not read shop ${want} on Shopee (it may not exist under that name or ID).${names.length ? ` Closest shops: ${names.slice(0, 5).join('; ')}.` : ''}`,
+            data: {
+              shopId: shopId ?? '',
+              name: handle ?? '',
+              username: handle ?? null,
+              badges: [],
+              rating: null,
+              productCount: null,
+              followerCount: null,
+              responseRate: null,
+              responseTimeSeconds: null,
+              joinedDate: null,
+              lastActiveAgoSeconds: null,
+              vacation: false,
+              description: null,
+              url: handle ? `${BASE_URL}/${handle}` : BASE_URL,
+            },
+          };
         }
         const s = data.data;
         return {

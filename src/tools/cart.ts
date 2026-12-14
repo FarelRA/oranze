@@ -16,12 +16,11 @@ import {
   cartEdits,
   cartLines,
   matchCartLine,
-  MAX_QUANTITY_STEP,
   rowOf,
   useControl,
   waitForRow,
 } from './cart/rows.js';
-import type { CartResponse } from './cart/types.js';
+import type { CartItem, CartResponse } from './cart/types.js';
 import { defineTool, numericId, productArgs, requireProductIds } from './shared.js';
 
 export function registerCartTools(): void {
@@ -128,7 +127,7 @@ export function registerCartTools(): void {
           .min(0)
           .max(999)
           .describe(
-            `New quantity; 0 removes the line. Changes by at most ${MAX_QUANTITY_STEP} per call.`,
+            'New quantity; 0 removes the line.',
           ),
       },
       outputSchema: {
@@ -157,7 +156,30 @@ export function registerCartTools(): void {
             orThrow: new ToolError('The cart did not load. Nothing was changed.'),
           });
           const lines = cartLines(cart);
-          const item = matchCartLine(lines, { itemId, modelId });
+          let item: CartItem;
+          try {
+            item = matchCartLine(lines, { itemId, modelId });
+          } catch (e) {
+            const candidates = lines
+              .filter((l) => String(l.itemid) === itemId)
+              .map((l) => `${l.shopid}/${l.itemid}${l.modelid ? ` (model_id ${l.modelid})` : ''} "${l.name}" ×${l.quantity}`)
+              .join('; ');
+            return {
+              text:
+                `ℹ️ ${e instanceof Error ? e.message : String(e)} Nothing was changed.` +
+                (candidates ? ` Matching cart lines: ${candidates}.` : ` Cart lines: ${lines.map((l) => `${l.shopid}/${l.itemid}`).join(', ') || 'none'}.`),
+              data: {
+                itemId,
+                modelId: modelId ?? null,
+                name: '',
+                quantity,
+                appliedQuantity: 0,
+                changed: false,
+                removed: false,
+                url: `${BASE_URL}/cart`,
+              },
+            };
+          }
           const name = `${item.name}${item.model_name ? ` (${item.model_name})` : ''}`;
           const diff = quantity - item.quantity;
           if (quantity !== 0 && diff === 0) {
@@ -174,11 +196,6 @@ export function registerCartTools(): void {
                 url: `${BASE_URL}/product/${item.shopid}/${item.itemid}`,
               },
             };
-          }
-          if (quantity !== 0 && Math.abs(diff) > MAX_QUANTITY_STEP) {
-            throw new ToolError(
-              `That changes the quantity by ${Math.abs(diff)}; the limit is ${MAX_QUANTITY_STEP} per call. Nothing was changed.`,
-            );
           }
           const row = rowOf(item, lines);
           await waitForRow(page, row);

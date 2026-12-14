@@ -1,10 +1,9 @@
 import { z } from 'zod';
-import { oranzeCapture, oranzeUrl } from '../../api/client.js';
+import { oranzeCapture, oranzeCaptureAll, oranzeUrl } from '../../api/client.js';
 import { BASE_URL, CURRENCY } from '../../browser/config.js';
-import { ToolError } from '../../utils/errors.js';
 import { amount, formatDateTime, formatPrice } from '../../utils/format.js';
 import { ACCOUNT_READ, defineTool, numericId } from '../shared.js';
-import { humanizeLabel, orderItems, orderItemText } from './orders.js';
+import { collectOrders, humanizeLabel, ORDER_TABS, orderItems, orderItemText } from './orders.js';
 import type { OrderCard } from './orders.js';
 
 interface TrackingEvent {
@@ -138,18 +137,61 @@ export function registerGetOrderDetail(): void {
       annotations: ACCOUNT_READ,
     },
     async ({ orderId }) => {
-      const data = await oranzeCapture<{
-        error?: number;
-        error_msg?: string;
-        data?: OrderDetail;
-      }>(oranzeUrl(`/user/purchase/order/${orderId}`), 'order/get_order_detail');
-      if (!data.data) throw new ToolError(`Could not read order ${orderId}.`);
+      const fetchDetail = (id: string) =>
+        oranzeCapture<{
+          error?: number;
+          error_msg?: string;
+          data?: OrderDetail;
+        }>(oranzeUrl(`/user/purchase/order/${id}`), 'order/get_order_detail');
+      let data = await fetchDetail(orderId);
+      let fuzzyNote = '';
+      let effectiveOrderId = orderId;
+      if (!data.data) {
+        // Broaden: fuzzy-match the ID against the recent order list, then
+        // retry with the matched ID; otherwise answer not-found with the
+        // recent IDs so the caller can pick the right one.
+        const lists = await oranzeCaptureAll(oranzeUrl(`/user/purchase/?type=${ORDER_TABS.all}`), {
+          apiMatches: ['order/get_order_list', 'order/get_all_order_and_checkout_list'],
+          interact: async (_page, got) => got,
+        }).catch(() => []);
+        const listed = collectOrders(lists as never);
+        const ids = listed.map((o) => String(o.info_card?.order_id ?? ''));
+        const w = orderId.trim().toLowerCase();
+        const matched = listed.find(
+          (o) => ids[listed.indexOf(o)] && (ids[listed.indexOf(o)].toLowerCase().includes(w) || w.includes(ids[listed.indexOf(o)].toLowerCase())),
+        );
+        if (matched) {
+          effectiveOrderId = String(matched.info_card?.order_id);
+          data = await fetchDetail(effectiveOrderId);
+          if (data.data) fuzzyNote = `ℹ️ Matched order ${effectiveOrderId} for "${orderId}".\n\n`;
+        }
+        if (!data.data) {
+          return {
+            text: `ℹ️ Order "${orderId}" is not in your recent order list. Recent orders: ${ids.filter(Boolean).slice(0, 10).join(', ') || 'none'}. Use get_orders for valid IDs.`,
+            data: {
+              orderId,
+              orderSn: null,
+              status: 'not found',
+              currency: CURRENCY,
+              items: [],
+              subtotal: null,
+              totalPaid: null,
+              paymentChannel: null,
+              timeline: [],
+              courier: null,
+              trackingNumbers: [],
+              trackingEvents: [],
+              rated: null,
+            },
+          };
+        }
+      }
       const d = data.data;
       const p = d.pc_processing_info ?? {};
       const parcels = d.pc_shipping?.forder_shipping_info_list ?? [];
       const timeline = timelineRows(p);
       return {
-        text: formatOrderDetail(orderId, d),
+        text: fuzzyNote + formatOrderDetail(effectiveOrderId, d),
         data: {
           orderId,
           orderSn: p.order_sn ?? null,

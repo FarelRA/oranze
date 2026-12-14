@@ -1,4 +1,4 @@
-import { collectedJson, OranzeAPIError, oranzeCaptureAll, oranzeUrl } from '../../api/client.js';
+import { collectedJson, oranzeCaptureAll, oranzeUrl } from '../../api/client.js';
 import type { PdpResponse } from '../../api/types/product.js';
 import type { SearchResult } from '../../api/types/search.js';
 import type { CollectedResponse } from '../../browser/capture.js';
@@ -57,17 +57,13 @@ export async function recommendations(ids: ProductIds, kind: RecommendationKind,
       // Scrolled faster, the page skips past the lazy feed and stops at the footer.
       until: { done: (c) => c.some(isFeed), timeoutMs: 45000, scrollPx: 1200, intervalMs: 1500 },
       interact: async (_page, got) => ({
-        feed: await collectedJson<RecommendResponse>(got, isFeed, {
-          orThrow: new OranzeAPIError(
-            'The product page did not load its recommendations. Check the IDs, or try again.',
-          ),
-        }),
+        feed: await collectedJson<RecommendResponse>(got, isFeed).catch(() => undefined),
         title: (got.find((c) => c.url.includes('pdp/get_pc'))?.json as PdpResponse | undefined)
           ?.data?.item?.title,
       }),
     },
   );
-  const items = recommendItems(feed)
+  const items = recommendItems(feed ?? ({} as RecommendResponse))
     .filter((r) => String(r.itemid) !== ids.itemId)
     .slice(0, limit);
   const data = {
@@ -79,7 +75,7 @@ export async function recommendations(ids: ProductIds, kind: RecommendationKind,
   };
   if (!items.length) {
     return {
-      text: `Shopee shows no ${PDP_FEEDS[kind].title.toLowerCase()} for this product.`,
+      text: `Shopee shows no ${PDP_FEEDS[kind].title.toLowerCase()} for this product (its recommendations may not have loaded).`,
       data,
     };
   }

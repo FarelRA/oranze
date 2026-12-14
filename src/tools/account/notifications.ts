@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { collectedJson, OranzeAPIError, oranzeCaptureAll, oranzeUrl } from '../../api/client.js';
+import { collectedJson, oranzeCaptureAll, oranzeUrl } from '../../api/client.js';
 import type { CollectedResponse } from '../../browser/capture.js';
 import { BASE_URL } from '../../browser/config.js';
 import { formatDateTime } from '../../utils/format.js';
@@ -71,19 +71,33 @@ export function registerGetNotifications(): void {
       annotations: ACCOUNT_READ,
     },
     async ({ category, limit }) => {
-      const tab = NOTIFICATION_TABS[category];
-      const isTab = (c: CollectedResponse): boolean =>
-        c.url.includes('notification/get_notifications') &&
-        c.url.includes(`action_cate=${tab.cate}`);
-      const res = await oranzeCaptureAll(oranzeUrl(`/user/notifications/${tab.path}`), {
-        apiMatches: ['notification/get_notifications'],
-        interact: (_page, got) =>
-          collectedJson<{ data?: { actions?: NotificationAction[] | null } }>(got, isTab, {
-            timeoutMs: 20000,
-            orThrow: new OranzeAPIError('Your notifications did not load. Retry in a moment.'),
-          }),
-      });
-      const actions = (res.data?.actions ?? []).slice(0, limit);
+      const fetchTab = async (cat: string): Promise<NotificationAction[]> => {
+        const tab = NOTIFICATION_TABS[cat];
+        const isTab = (c: CollectedResponse): boolean =>
+          c.url.includes('notification/get_notifications') &&
+          c.url.includes(`action_cate=${tab.cate}`);
+        const res = await oranzeCaptureAll(oranzeUrl(`/user/notifications/${tab.path}`), {
+          apiMatches: ['notification/get_notifications'],
+          interact: (_page, got) =>
+            collectedJson<{ data?: { actions?: NotificationAction[] | null } }>(got, isTab, {
+              timeoutMs: 20000,
+            }).catch(() => undefined),
+        }).catch(() => undefined);
+        return (res as { data?: { actions?: NotificationAction[] | null } } | undefined)?.data?.actions ?? [];
+      };
+      let actions = (await fetchTab(category)).slice(0, limit);
+      const notes: string[] = [];
+      if (actions.length === 0) {
+        // Broaden: the requested tab may be empty while others are not.
+        for (const other of Object.keys(NOTIFICATION_TABS).filter((c) => c !== category)) {
+          const more = await fetchTab(other);
+          if (more.length) {
+            actions = more.slice(0, limit);
+            notes.push(`No ${category} notifications; showing recent ${other} notifications instead.`);
+            break;
+          }
+        }
+      }
       const notificationData = actions.map((a) => ({
         title: decodeNotificationText(a.title),
         body: decodeNotificationText(a.content),
@@ -93,16 +107,19 @@ export function registerGetNotifications(): void {
           ? `${BASE_URL}/user/purchase/order/${a.id_info.orderid}`
           : null,
       }));
+      const noteText = notes.length ? `${notes.map((n) => `ℹ️ ${n}`).join('\n')}\n\n` : '';
       if (actions.length === 0) {
         return {
-          text: `🔔 No ${category} notifications.`,
+          text: `${noteText}🔔 No ${category} notifications.`,
           data: { category, notifications: notificationData },
         };
       }
       return {
-        text: [`🔔 **${category.charAt(0).toUpperCase() + category.slice(1)} notifications**`, '']
-          .concat(actions.map((a, i) => formatNotification(a, i + 1)))
-          .join('\n'),
+        text:
+          noteText +
+          [`🔔 **${category.charAt(0).toUpperCase() + category.slice(1)} notifications**`, '']
+            .concat(actions.map((a, i) => formatNotification(a, i + 1)))
+            .join('\n'),
         data: { category, notifications: notificationData },
       };
     },

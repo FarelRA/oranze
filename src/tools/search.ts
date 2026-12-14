@@ -54,22 +54,40 @@ export function registerSearchTools(): void {
     },
     ({ query, page, limit, sort, ...filters }) =>
       cached(['search', query, page, limit, sort, JSON.stringify(filters)], async () => {
-        const searchUrl = oranzeUrl(buildSearchPath(query, page, sort, filters));
-        const data = await oranzeCapture<SearchItemsResponse>(searchUrl, 'search/search_items');
-
-        const items = flattenSearchItems(data.items);
-        const totalCount = asNumber(data.total_count) ?? 0;
+        const runSearch = async (q: string, f: typeof filters) =>
+          oranzeCapture<SearchItemsResponse>(oranzeUrl(buildSearchPath(q, page, sort, f)), 'search/search_items');
+        const notes: string[] = [];
+        let data = await runSearch(query, filters);
+        let items = flattenSearchItems(data.items);
         const filtered = Object.values(filters).some((v) => v !== undefined);
+        if (items.length === 0 && filtered) {
+          notes.push('No products matched those filters; retrying without them.');
+          data = await runSearch(query, {} as typeof filters);
+          items = flattenSearchItems(data.items);
+        }
+        let effectiveQuery = query;
+        if (items.length === 0) {
+          const words = query.trim().split(/\s+/);
+          if (words.length > 1) {
+            effectiveQuery = words.slice(0, -1).join(' ');
+            notes.push(`Still no products; broadening the query to "${effectiveQuery}".`);
+            data = await runSearch(effectiveQuery, {} as typeof filters);
+            items = flattenSearchItems(data.items);
+          }
+        }
+        const totalCount = asNumber(data.total_count) ?? 0;
+        const noteText = notes.length ? `${notes.join('\n')}\n\n` : '';
         return {
           text: items.length
-            ? formatResultList(items, {
-                title: `🛒 Search Results for "${query}"`,
+            ? noteText +
+              formatResultList(items, {
+                title: `🛒 Search Results for "${effectiveQuery}"`,
                 page,
                 limit,
                 totalCount,
                 nomore: data.nomore,
               })
-            : `No products found for "${query}"` +
+            : `${noteText}No products found for "${query}"` +
               (filtered
                 ? ' with these filters. Try loosening them.'
                 : '. Try a different keyword.'),

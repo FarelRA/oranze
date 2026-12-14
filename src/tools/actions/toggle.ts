@@ -18,6 +18,18 @@ export const find = (got: CollectedResponse[], match: string): CollectedResponse
 export const succeeded = (c: CollectedResponse | undefined): boolean =>
   !!c && !((c.json as { error?: number | null }).error ?? 0);
 
+/** Runs in the page. Clicks the first button/link whose label contains `pattern`. */
+function clickButtonContaining(pattern: string): boolean {
+  const re = new RegExp(pattern, 'i');
+  const el = Array.from(document.querySelectorAll('button, [role="button"], a')).find(
+    (b) =>
+      re.test(b.getAttribute('aria-label') ?? '') || re.test((b.textContent ?? '').trim()),
+  ) as HTMLElement | undefined;
+  if (!el || (el as HTMLButtonElement).disabled) return false;
+  el.click();
+  return true;
+}
+
 /**
  * Put a two-state button in the wanted state: read the current state from the
  * page's own payload, click only when it differs, and wait for Shopee to
@@ -48,7 +60,10 @@ export function toggleViaButton<P>(
       if (on === t.want) return { changed: false, payload };
       // The button renders before React attaches its handler; let it settle.
       await page.waitForTimeout(1500);
-      if (!(await clickButton(page, t.button))) {
+      const clicked =
+        (await clickButton(page, t.button)) ||
+        (await page.evaluate(clickButtonContaining, t.button).catch(() => false));
+      if (!clicked) {
         throw new ToolError(`Could not find the ${t.words.button} button. Nothing was changed.`);
       }
       await waitForCollected(got, (c) => !!find(c, t.actionApi), 12000);

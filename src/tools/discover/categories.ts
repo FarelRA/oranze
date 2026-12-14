@@ -81,9 +81,7 @@ export const fetchCategoryTree = (): Promise<CategoryNode[]> =>
     ['category-tree'],
     async () => {
       const data = await oranzeCapture<CategoryTreeResponse>(oranzeUrl('/'), TREE_API);
-      const tree = data.data?.category_list ?? [];
-      if (!tree.length) throw new OranzeAPIError('Shopee returned an empty category tree.');
-      return tree;
+      return data.data?.category_list ?? [];
     },
     60 * 60 * 1000,
   );

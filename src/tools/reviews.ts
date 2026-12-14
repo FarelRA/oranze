@@ -7,7 +7,6 @@ import { waitForCollected } from '../browser/capture.js';
 import type { CollectedResponse } from '../browser/capture.js';
 import { BASE_URL } from '../browser/config.js';
 import { cached } from '../utils/cache.js';
-import { ToolError } from '../utils/errors.js';
 import { formatCount } from '../utils/format.js';
 import {
   formatReview,
@@ -125,16 +124,27 @@ export function registerReviewTools(): void {
       const ids = requireProductIds(product);
       return cached(['reviews', ids.shopId, ids.itemId, filter, page], async () => {
         const pageUrl = oranzeUrl(`/product/${ids.shopId}/${ids.itemId}`);
-        const { last, reachedPage, title } = await oranzeCaptureAll(pageUrl, {
+        const { last, reachedPage, title, notes: reviewNotes } = await oranzeCaptureAll(pageUrl, {
           apiMatches: [RATINGS_API, 'pdp/get_pc'],
           // Reviews are lazy-loaded when their section scrolls into view.
           until: { done: (c) => c.some(isRatings), timeoutMs: 30000, scrollPx: 800 },
           interact: async (p, got) => {
             const count = (): number => got.filter(isRatings).length;
+            const notes: string[] = [];
             if (!count()) {
-              throw new OranzeAPIError(
-                'Reviews never loaded on the product page. Check the IDs, or retry. Shopee loads reviews only as the page scrolls.',
-              );
+              const pcLoaded = got.some((c) => c.url.includes('pdp/get_pc'));
+              if (!pcLoaded) {
+                throw new OranzeAPIError(
+                  'Reviews never loaded on the product page. Check the IDs, or retry. Shopee loads reviews only as the page scrolls.',
+                );
+              }
+              notes.push('No reviews were loaded for this product (it may have none).');
+              return {
+                last: undefined as RatingsResponse | undefined,
+                title: (got.find((c) => c.url.includes('pdp/get_pc'))?.json as PdpResponse | undefined)?.data?.item?.title,
+                reachedPage: 1,
+                notes,
+              };
             }
 
             if (filter !== 'all') {
@@ -145,8 +155,8 @@ export function registerReviewTools(): void {
                 (await clickFilter(p, filter)) &&
                 (await waitForCollected(got, () => count() > before, 12000));
               if (!applied) {
-                throw new ToolError(
-                  `Could not apply the "${filter}" review filter on this product (there may be no such reviews). Try filter="all".`,
+                notes.push(
+                  `The "${filter}" review filter was not available on this product (there may be no such reviews); showing unfiltered reviews.`,
                 );
               }
             }
@@ -163,12 +173,12 @@ export function registerReviewTools(): void {
             await checkOranzeJson(last, RATINGS_API);
             const title = (got.find((c) => c.url.includes('pdp/get_pc'))?.json as PdpResponse | undefined)
               ?.data?.item?.title;
-            return { last, reachedPage, title };
+            return { last, reachedPage, title, notes };
           },
         });
 
-        const ratings = last.data?.ratings ?? [];
-        const summary = last.data?.item_rating_summary;
+        const ratings = last?.data?.ratings ?? [];
+        const summary = last?.data?.item_rating_summary;
         const reviewData = ratings.map((r, i) => ({
           index: (reachedPage - 1) * REVIEWS_PER_PAGE + i + 1,
           stars: r.rating_star,
@@ -198,6 +208,7 @@ export function registerReviewTools(): void {
             }
           : null;
         const lines: string[] = [
+          ...(reviewNotes ?? []).map((n: string) => `ℹ️ ${n}`),
           `💬 **Reviews** for ${title ? `"${title}"` : `product \`${ids.itemId}\``}`,
         ];
         if (summary) {
@@ -229,7 +240,7 @@ export function registerReviewTools(): void {
             `⚠️ Only reached page ${reachedPage} of the ${page} requested. There are no more reviews.`,
           );
         } else if (
-          last.data?.has_more !== false && ratings.length === REVIEWS_PER_PAGE
+          last?.data?.has_more !== false && ratings.length === REVIEWS_PER_PAGE
         ) {
           lines.push('', `📄 Use page=${page + 1} for more.`);
         }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { collectedJson, OranzeAPIError, oranzeCaptureAll, oranzeUrl } from '../api/client.js';
+import { collectedJson, oranzeCaptureAll, oranzeUrl } from '../api/client.js';
 import type { FlashSaleItem, FlashSaleSession } from '../api/types/flashsale.js';
 import type { CollectedResponse } from '../browser/capture.js';
 import { BASE_URL, CURRENCY, TIMEZONE } from '../browser/config.js';
@@ -95,14 +95,11 @@ export function registerFlashSaleTools(): void {
             items: collectFlashItems(got),
           }),
         });
-        if (items.length === 0) {
-          throw new OranzeAPIError(
-            'No flash-sale deals loaded. There may be no active session. If there is one, retry, since Shopee loads deals only as the page scrolls.',
-          );
-        }
-
         const current = sessions.find((s) => s.is_ongoing) ?? sessions[0];
         const lines: string[] = ['⚡ **Shopee Flash Sale**'];
+        if (items.length === 0) {
+          lines.push('', 'ℹ️ No deals are loaded right now (there may be no active session).');
+        }
         if (current) {
           lines.push(
             `🕒 ${current.is_ongoing ? 'Now' : 'Next'}: ${formatDateTime(current.start_time, false)} to ${formatDateTime(current.end_time, false)} (${TIMEZONE})`,

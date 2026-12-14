@@ -48,16 +48,27 @@ export function registerProductTools(): void {
       annotations: READ_ONLY,
     },
     async ({ products }) => {
-      const ids = products.map((ref) => {
-        const parsed = parseProductRef(ref);
-        if (!parsed) {
-          throw new ToolError(`"${ref}" is not a product URL or a "shopId/itemId" pair.`);
-        }
-        return parsed;
-      });
-      const fetched = await Promise.all(ids.map((id) => fetchProduct(id)));
-      const summaries = fetched.map((f) => f.data);
-      return { text: formatComparison(summaries), data: { products: summaries } };
+      const settled = await Promise.allSettled(
+        products.map(async (ref) => {
+          const parsed = parseProductRef(ref);
+          if (!parsed) {
+            throw new ToolError(`"${ref}" is not a product URL or a "shopId/itemId" pair.`);
+          }
+          return fetchProduct(parsed);
+        }),
+      );
+      const summaries = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value.data] : []));
+      const skipped = settled.flatMap((s, i) =>
+        s.status === 'rejected' ? [`"${products[i]}" (${s.reason instanceof Error ? s.reason.message : String(s.reason)})`] : [],
+      );
+      if (summaries.length < 2) {
+        const first = settled.find((s) => s.status === 'rejected');
+        throw first && first.status === 'rejected'
+          ? first.reason
+          : new ToolError('Could not read at least two of the products to compare.');
+      }
+      const note = skipped.length ? `ℹ️ Skipped ${skipped.join('; ')}.\n\n` : '';
+      return { text: note + formatComparison(summaries), data: { products: summaries } };
     },
   );
 
@@ -66,7 +77,7 @@ export function registerProductTools(): void {
     {
       description:
         'Get one Shopee product: title, price, discount, voucher price, brand, condition, category, rating, stock, specs, ' +
-        'shipping (origin, fee, free-shipping threshold, delivery estimate), a seller summary, and the first 400 characters of the description (the result says when truncated). ' +
+        'shipping (origin, fee, free-shipping threshold, delivery estimate), a seller summary, and the full description text. ' +
         'Pass shopId and itemId from search_products, or a product URL. For per-variant prices, use get_product_variants.',
       inputSchema: productArgs,
       outputSchema: productShape,

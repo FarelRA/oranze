@@ -22,7 +22,7 @@ import {
 } from './actions/shop-vouchers.js';
 import type { ShopTabResponse } from './actions/shop-vouchers.js';
 import { find, succeeded, toggleViaButton, WRITE } from './actions/toggle.js';
-import { defineTool, numericId, productArgs, requireProductIds } from './shared.js';
+import { defineTool, fuzzyMatch, numericId, productArgs, requireProductIds } from './shared.js';
 
 
 export function registerActionTools(): void {
@@ -183,7 +183,7 @@ export function registerActionTools(): void {
         shopId: z.string(),
         code: z.string(),
         benefit: z.string(),
-        status: z.enum(['claimed', 'already_claimed', 'not_claimable', 'saved_wrong_code']),
+        status: z.enum(['claimed', 'already_claimed', 'not_claimable', 'saved_wrong_code', 'not_found']),
         savedCode: z.string().nullable(),
         url: z.string(),
       },
@@ -200,9 +200,21 @@ export function registerActionTools(): void {
           const vouchers = shopVouchersFrom(tab);
           const index = vouchers.findIndex((v) => v.voucher_code === voucherCode);
           if (index < 0) {
-            throw new ToolError(
-              `Shop ${shopId} has no voucher \`${voucherCode}\` right now (see get_shop_vouchers). Nothing was claimed.`,
-            );
+            const close = fuzzyMatch(voucherCode, vouchers.map((v) => v.voucher_code));
+            return {
+              text:
+                `ℹ️ Shop ${shopId} has no voucher \`${voucherCode}\` right now. Nothing was claimed. ` +
+                `Available codes: ${vouchers.map((v) => v.voucher_code).join(', ') || 'none'}.` +
+                (close ? ` Closest match: ${close}.` : ''),
+              data: {
+                shopId,
+                code: voucherCode,
+                benefit: '',
+                status: 'not_found' as const,
+                savedCode: null,
+                url: `${BASE_URL}/shop/${shopId}`,
+              },
+            };
           }
           const target = vouchers[index];
           const base = {

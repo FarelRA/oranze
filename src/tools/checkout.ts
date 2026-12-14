@@ -26,7 +26,7 @@ import {
   CHECKOUT_BUTTON,
   isPath,
   lineKey,
-  linesToPreview,
+  linesToPreviewPartial,
   restoreSelection,
   toggleLine,
   togglesFor,
@@ -39,7 +39,7 @@ export async function priceSelectedLines(
   page: Page,
   got: CollectedResponse[],
   selection: CheckoutSelection,
-  note: { text: string },
+  note: { text: string; extra?: string },
 ): Promise<CheckoutPreview> {
   const cart = await collectedJson<CartResponse>(got, isPath('/cart/get'), {
     timeoutMs: 30000,
@@ -47,7 +47,25 @@ export async function priceSelectedLines(
   });
   const lines = cartLines(cart);
   const wasTicked = new Set(lines.filter((l) => l.checkout).map(lineKey));
-  const wanted = linesToPreview(lines, selection);
+  const { matched: wanted, skipped } = linesToPreviewPartial(lines, selection);
+  if (!wanted.length) {
+    note.extra =
+      selection === 'selected'
+        ? `ℹ️ No cart lines are ticked, so nothing was priced. Tick lines in the cart or pass explicit items. Cart lines: ${lines.map((l) => `${l.shopid}/${l.itemid}${l.modelid ? ` (model_id ${l.modelid})` : ''} "${l.name}"${l.checkout ? ' (ticked)' : ''}`).join('; ') || 'cart is empty'}.`
+        : `ℹ️ None of the requested lines are in the cart. Skipped: ${skipped.map((s) => `${s.ref} — ${s.reason}`).join('; ')}`;
+    return {
+      shops: [],
+      breakdown: [],
+      protection: null,
+      coinsUsed: 0,
+      voucher: null,
+      totalPayable: 0,
+      canCheckout: false,
+    };
+  }
+  if (skipped.length) {
+    note.extra = `ℹ️ Skipped lines not in the cart: ${skipped.map((s) => `${s.ref} — ${s.reason}`).join('; ')}`;
+  }
   const want = new Set(wanted.map(lineKey));
   // The Checkout button is only good once the page has painted the cart.
   await waitForRow(page, rowOf(wanted[0], lines));
@@ -79,14 +97,17 @@ export async function priceSelectedLines(
 }
 
 async function previewCheckout(selection: CheckoutSelection) {
-  const note = { text: '' };
+  const note: { text: string; extra?: string } = { text: '' };
   try {
     const preview = await oranzeCaptureAll(oranzeUrl('/cart'), {
       apiMatches: ['cart/get', 'cart/update', 'checkout/get'],
       interact: (page, got) => priceSelectedLines(page, got, selection, note),
     });
     return {
-      text: formatCheckoutPreview(preview, CURRENCY) + (note.text ? `\n${note.text}` : ''),
+      text:
+        formatCheckoutPreview(preview, CURRENCY) +
+        (note.extra ? `\n${note.extra}` : '') +
+        (note.text ? `\n${note.text}` : ''),
       data: {
         ...preview,
         currency: CURRENCY,

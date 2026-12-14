@@ -49,3 +49,15 @@ test('parseProductRef: a "shopId/itemId" pair or any product URL', () => {
   assert.equal(parseProductRef('47060432055'), null);
   assert.equal(parseProductRef('mouse wireless'), null);
 });
+
+import { fuzzyMatch, normText } from '../../src/tools/shared.js';
+
+test('fuzzyMatch: exact, containment, typo and no-match cases', () => {
+  assert.equal(fuzzyMatch('jakarta selatan', ['DKI Jakarta', 'Jakarta Selatan', 'Bandung']), 'Jakarta Selatan');
+  assert.equal(fuzzyMatch('  JAKARTA   Selatan ', ['Jakarta Selatan']), 'Jakarta Selatan');
+  assert.equal(fuzzyMatch('jakarta', ['DKI Jakarta']), 'DKI Jakarta');
+  assert.equal(fuzzyMatch('jakarata', ['Jakarta']), 'Jakarta', 'small typo still matches');
+  assert.equal(fuzzyMatch('atlantis', ['Jakarta', 'Bandung']), null);
+  assert.equal(fuzzyMatch('', ['Jakarta']), null);
+  assert.equal(normText('  Kota—Jakarta!! '), 'kota jakarta');
+});
